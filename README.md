@@ -4,7 +4,13 @@ A stationary, single-player Quest shooting gallery. Adult content includes styli
 
 ![Desktop test render of all three enemy classes](preview.png)
 
-## Version 0.2
+## Version 0.3 • Cathedral
+
+The new arena uses 62,796 triangles in one static mesh. Three arched entries line up with the enemy lanes. The desktop preview below hides the weapons and enemies to show the architecture.
+
+![Cathedral arena](cathedral.png)
+
+## Combat
 
 The hooded rogue runs faster and takes two body hits. The horned warrior takes five. The minion takes three. A headshot drops any of them. Shoot off both arms to slow an enemy. Get four consecutive headshot kills without a breach to recover one health bar, up to six. The four lower indicators track your streak. Each weapon sends a different vibration pulse.
 
@@ -12,13 +18,13 @@ The hooded rogue runs faster and takes two body hits. The horned warrior takes f
 
 Download [Marrow.apk from Releases](https://github.com/modiammar6-gif/MarrowVR/releases/latest/download/Marrow.apk). Enable developer mode on your Quest, connect by USB, authorize debugging and run `adb install -r Marrow.apk` or sideload through SideQuest. Launch Marrow VR from Unknown Sources. This ARM64 test build uses a development signature. It has not been tested on hardware.
 
-Stay inside your boundary. Face forward and recenter before starting. Release both triggers, then squeeze either to start. Hold the right trigger for rapid pistol shots or the left for a close-range spread. Ammo is unlimited. Aim for heads to kill instantly or shoot off arms. Each monster that reaches the rail costs one of six green bars. Orange bars count waves. Survive five waves and 45 enemies. The end screen reads CLEARED for victory and OVERRUN for defeat. Each gold square counts one kill. Release and squeeze to replay.
+Stay inside your boundary. Face forward and recenter before starting. Release both triggers, then squeeze either to start. Hold the right trigger for rapid pistol shots or the left for a close-range spread. Ammo is unlimited. Aim for heads to kill instantly or shoot off arms. Each monster that reaches your position costs one of six green bars. Orange bars count waves. Survive five waves and 45 enemies. The end screen reads CLEARED for victory and OVERRUN for defeat. Each gold square counts one kill. Release and squeeze to replay.
 
 ## Design and research
 
 - [Hellsplit Arena](https://store.steampowered.com/app/1039880/) illustrates physical arena combat. Here enemies approach from a forward arc and limb hits dismember them without requiring big physical swings.
 - [H3VR](https://store.steampowered.com/app/450540/) emphasizes weapon variety and [Pavlov](https://store.steampowered.com/app/555160/) emphasizes realistic reloading. The two guns here differ in spread, cadence and silhouette. Automatic cycling keeps both hands in view.
-- [W3C XR Accessibility User Requirements](https://www.w3.org/TR/xaur/) discusses vestibular and flashing risks in requirement 16. The camera follows head pose, with fixed world rails, no artificial travel, no camera recoil and no rapid pistol flash. The arena uses a virtual floor 1.52 m below the initial local origin. Stay in place. Stop immediately for nausea, dizziness or eye strain.
+- [W3C XR Accessibility User Requirements](https://www.w3.org/TR/xaur/) discusses vestibular and flashing risks in requirement 16. The camera follows head pose, with fixed floor markings, no artificial travel, no camera recoil and no rapid pistol flash. The arena uses a virtual floor 1.52 m below the initial local origin. Stay in place. Stop immediately for nausea, dizziness or eye strain.
 - Instanced geometry, a 650-fragment cap and 87% recommended eye dimensions limit rendering cost. Before wider distribution, check controller alignment, startup, tracking loss, pause/resume and sustained frame timing on each headset, especially during wave five. At 72 Hz the frame budget is 13.9 ms. No comfort or performance guarantee.
 
 ## Build

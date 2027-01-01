@@ -166,48 +166,9 @@ void world(float dt) {
   crates.clear();
   actors.clear();
   repair -= dt;
-  for (int a : {-1, 1}) {
-    for (int i = 0; i < 12; i++) {
-      float z = -2 - i;
-      box({a * 2.7, .009, z}, {.06, .01, .8}, i % 3 ? steel : gold);
-      box({a * 7.7, 4.24, z}, {.9, .12, .42}, black,
-          T({a * 7.7, 4.24, z}) * rotate(M(1), a * .78f, V(0, 0, 1)) *
-              T({-a * 7.7, -4.24, -z}));
-    }
-  }
-  for (int i = 0; i < 3; i++) {
-    float x = (i - 1) * 5;
-    box({x, 1.85, -14.42}, {4.25, 3.7, .15}, black);
-    for (int a : {-1, 1})
-      box({x + a * 2, 1.8, -14.3}, {.078, 3.6, .15}, red * 1.6f);
-    box({x, 3.65, -14.3}, {4.1, .078, .15}, red * 1.6f);
-  }
-
-  box({0, -.12, -6}, {22, .23, 22}, black);
-  for (int i = -5; i <= 5; i++) {
-    box({2 * i, 0, -6}, {.018, .006, 21}, steel);
-    box({0, 0, 2 * i - 6}, {22, .006, .02}, steel);
-    box({2 * i, 3, -15}, {1.96, 6, .25}, steel * .6f);
-    box({2 * i, 3, -14.8}, {.18, 6, .3}, black);
-    box({2 * i, 4.2, -14.6}, {1.52, .05, .1}, gold);
-  }
-  for (int i = 0; i < 6; i++)
-    for (int a : {-1, 1}) {
-      float z = 1 - i * 3;
-      box({a * 9, 3, z}, {.4, 6, 3}, steel * .55f);
-      box({a * 8.6, 3, z}, {.55, 6, .5}, steel);
-      box({a * 8.3, 2, z}, {.055, 3, .12}, mint);
-      box({a * 4, 5, z}, {7, .35, .45}, steel);
-      box({a * 4, 4.8, z}, {4, .05, .25}, ivory);
-      if (i < 3)
-        crates.push_back({scale(T({a * 3.4, .01, -1.7 - i * 1.1}), V(1.7)),
-                          V(.42, .46, .28)});
-    }
-  box({0, 5.5, -5}, {20, .4, 22}, black);
-  for (int a : {-1, 1}) {
-    box({a * 1.7, .45, -1.2}, {.1, .9, .1}, steel);
-    box({a * 1.7, .9, 0}, {.09, .08, 2.5}, gold);
-  }
+  for (int side : {-1, 1})
+    crates.push_back(
+        {scale(T({side * 3.8, .01, 2.4}), V(1.5)), V(.4, .32, .21)});
   for (int i = 0; i < 6; i++)
     box({(i - 2.5) * .24, .75, -2}, {.21, .074, .05}, i < hp ? mint : steel);
   for (int i = 0; i < wave; i++)
@@ -227,6 +188,9 @@ void world(float dt) {
   }
   char hud[32];
   snprintf(hud, sizeof hud, "WAVE %d   KILLS %02d", wave, kills);
+  box({0, 3.35, -6.05}, {3.92, .47, .046}, V(.018, .021, .036));
+  for (int side : {-1, 1})
+    box({side * 1.94, 3.35, -6.016}, {.045, .48, .026}, gold);
   sign(hud, 3.35, .052, mint, -6);
   if (repair > 0)
     sign("REPAIR", 1.03, .024, mint, -2);
@@ -303,6 +267,7 @@ void gun(M m, int h) {
     box({0, 0, -.7}, {.07, .07, .17}, gold, m);
 }
 #ifndef SIM
+#include "cathedral.h"
 V crate[] = {
 #include "crate.h"
 };
@@ -316,6 +281,7 @@ struct Mesh {
 GLuint geometry;
 GLuint prog, vbo, inst, fb;
 void graphics() {
+  hall::upload();
   prog = glCreateProgram();
   auto shader = [](int type, const char *src) {
     GLuint s = glCreateShader(type);
@@ -333,6 +299,7 @@ uniform vec3 anim;
 uniform mat4 vp;
 out vec3 c,w;
 void main(){c=color;vec3 pos=p;
+ if(anim.x<0.)c=palette.rgb;
  if(anim.x>0.){
  int limb=int(palette.a+.5);
  pos=mix(p,nextPos,anim.y)/5000.;
@@ -362,7 +329,11 @@ if(w.y<.002 && n.y>.8){
 lit+=vec3(.32,.058,.018)*pow(max(0.,dot(n,normalize(vec3(-.6,.25,-.6)))),2.);
 lit+=vec3(.018,.11,.16)*max(0.,n.x);
 lit+=vec3(.13,.027,.014)*smoothstep(10.,14.,-w.z);
-frag=vec4(mix(lit,vec3(.058,.096,.14),smoothstep(3.,21.,length(w))*.78),1.);
+float lamp=length(vec3(abs(w.x)-4.72,w.y-2.74,mod(w.z+.925,4.25)-2.125));
+lit+=vec3(.88,.31,.06)*exp(-1.28*lamp);
+lit+=vec3(.86,.28,.05)*exp(-2.2*length(vec3(abs(w.x)-3.48,w.y-1.21,w.z+3.78)));
+lit+=vec3(.04,.11,.26)*smoothstep(2.,9.,w.y);
+frag=vec4(mix(lit,vec3(.07,.072,.155),smoothstep(4.,24.,length(w))*.64),1.);
 })");
   glLinkProgram(prog);
   glUseProgram(prog);
@@ -424,6 +395,17 @@ void draw(XrView view) {
     glUniform2fv(glGetUniformLocation(prog, "centers[0]"), count,
                  &centers[0].x);
   GLint loc = glGetUniformLocation(prog, "anim");
+  glUniform3f(loc, -1, 0, 0);
+  Instance room{M(1), V(1)};
+  glBindBuffer(GL_ARRAY_BUFFER, inst);
+  glBufferData(GL_ARRAY_BUFFER, sizeof room, &room, GL_STREAM_DRAW);
+  glBindBuffer(GL_ARRAY_BUFFER, hall::buffer);
+  glVertexAttribPointer(0, 3, GL_FLOAT, 0, sizeof(hall::Vertex), 0);
+  glEnableVertexAttribArray(6);
+  glVertexAttribPointer(6, 3, GL_FLOAT, 0, sizeof(hall::Vertex),
+                        (void *)sizeof(V));
+  glDisableVertexAttribArray(7);
+  glDrawArraysInstanced(GL_TRIANGLES, 0, hall::size, 1);
   glUniform3f(loc, 0, 0, 0);
   glBindBuffer(GL_ARRAY_BUFFER, vbo);
   glVertexAttribPointer(0, 3, GL_FLOAT, 0, 12, 0);
