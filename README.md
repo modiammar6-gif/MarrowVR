@@ -2,11 +2,17 @@
 
 A stationary, single-player Quest shooting gallery. Adult content includes stylized dismemberment, blood and bone fragments. The scattergun has a brief muzzle flash.
 
+![Desktop test render of all three enemy classes](preview.png)
+
+## Version 0.2
+
+The hooded rogue runs faster and takes two body hits. The horned warrior takes five. The minion takes three. A headshot drops any of them. Shoot off both arms to slow an enemy. Get four consecutive headshot kills without a breach to recover one health bar, up to six. The four lower indicators track your streak. Each weapon sends a different vibration pulse.
+
 ## Install and play
 
-Download [Marrow.apk](Marrow.apk) with GitHub's raw download button. Enable developer mode on your Quest, connect by USB, authorize debugging and run `adb install -r Marrow.apk` or sideload through SideQuest. Launch Marrow VR from Unknown Sources. This ARM64 test build uses a development signature. It has not been tested on hardware.
+Download [Marrow.apk from Releases](https://github.com/modiammar6-gif/MarrowVR/releases/latest/download/Marrow.apk). Enable developer mode on your Quest, connect by USB, authorize debugging and run `adb install -r Marrow.apk` or sideload through SideQuest. Launch Marrow VR from Unknown Sources. This ARM64 test build uses a development signature. It has not been tested on hardware.
 
-Stay inside your boundary. Face forward and recenter before starting. Release both triggers, then squeeze either to start. Hold the right trigger for rapid pistol shots or the left for a close-range spread. Ammo is unlimited. Aim for heads to kill instantly or shoot off arms. Each monster that reaches the rail costs one of six green bars. Orange bars count waves. Survive five waves and 45 enemies. The final cross is green for victory and red for defeat. Each gold square counts one kill. Release and squeeze to replay.
+Stay inside your boundary. Face forward and recenter before starting. Release both triggers, then squeeze either to start. Hold the right trigger for rapid pistol shots or the left for a close-range spread. Ammo is unlimited. Aim for heads to kill instantly or shoot off arms. Each monster that reaches the rail costs one of six green bars. Orange bars count waves. Survive five waves and 45 enemies. The end screen reads CLEARED for victory and OVERRUN for defeat. Each gold square counts one kill. Release and squeeze to replay.
 
 ## Design and research
 
@@ -17,10 +23,10 @@ Stay inside your boundary. Face forward and recenter before starting. Release bo
 
 ## Build
 
-In a fresh x86-64 Linux environment with a JDK, zip, unzip, curl and Python 3, run `bash fetch.sh` then `bash build.sh`. The scripts use /tmp for Android SDK 35, NDK r27c, dependencies and a local debug key. Keep your key for updates. A different signing key requires uninstalling the old build.
+In a fresh x86-64 Linux environment with a JDK, zip, unzip, curl Python 3 and Blender 4.3.2 with NumPy, run `bash fetch.sh` then `bash build.sh`. The scripts use /tmp for Android SDK 35, NDK r27c, dependencies and a local debug key. Keep your key for updates. A different signing key requires uninstalling the old build.
 
 Run the simulation with `g++ -std=c++20 -DSIM -I/tmp/glm-1.0.1 main.cpp -o /tmp/test && /tmp/test`. It covers combat and wave progression without the graphics or OpenXR runtime.
 
 ## Credits
 
-[Old Military Crate](https://polyhaven.com/a/old_military_crate) from Poly Haven, CC0. The converter uses the first crate's geometry with a custom material. Weapons and monsters are procedural. Khronos OpenXR loader 1.1.49 and GLM 1.0.1 license files are included.
+[Old Military Crate](https://polyhaven.com/a/old_military_crate) from Poly Haven, CC0. The converter uses the first crate's geometry with a custom material. [Kenney Blaster Kit](https://github.com/shorepine/kenney/tree/3694c6879e487c108f55677be7dd2ca75b07cc3b/3d/blaster) models B and F by Kenney, CC0. [KayKit Skeletons](https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Skeletons-1.0) by Kay Lousberg, CC0. The converter samples palette colors and bakes the Running_A animation into 16 interpolated poses per character. Khronos OpenXR loader 1.1.49 and GLM 1.0.1 license files are included.

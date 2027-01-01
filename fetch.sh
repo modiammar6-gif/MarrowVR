@@ -12,3 +12,8 @@ fetch https://codeload.github.com/g-truc/glm/zip/refs/tags/1.0.1 glm
 base=https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/old_military_crate
 curl -fLsS "$base/old_military_crate_1k.gltf" -o m0
 curl -fLsS "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/old_military_crate/old_military_crate.bin" -o m1
+fetch https://codeload.github.com/KayKit-Game-Assets/KayKit-Character-Pack-Skeletons-1.0/zip/15b62b9bad122f72926c10fb14d622c73819fa54 sk
+mkdir -p guns/Textures
+for f in blaster-f.glb blaster-b.glb Textures/colormap.png; do
+ curl -fLsS "https://raw.githubusercontent.com/shorepine/kenney/3694c6879e487c108f55677be7dd2ca75b07cc3b/3d/blaster/$f" -o "guns/$f"
+done

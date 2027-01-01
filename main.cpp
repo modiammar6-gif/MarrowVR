@@ -1,3 +1,5 @@
+#include <cstdio>
+#include <cstring>
 #ifndef SIM
 #define XR_USE_PLATFORM_ANDROID
 #define XR_USE_GRAPHICS_API_OPENGL_ES
@@ -53,8 +55,39 @@ struct Mob {
   V p;
   int hp, arms;
   float phase;
+  int kind = 0;
+  float hurt = 0;
 };
 std::vector<Mob> mobs;
+struct Actor {
+  int id;
+  M model;
+  V tint;
+  float cycle;
+  int arms;
+};
+std::vector<Actor> actors;
+int streak = 0;
+float repair = 0;
+void sign(const char *str, float y, float unit, V c, float z = -4) {
+  const char *alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+  const int glyph[] = {
+      0x2bea, 0x6bae, 0x7927, 0x6b6e, 0x79a7, 0x79a4, 0x796f, 0x5bed, 0x7497,
+      0x124e, 0x5bad, 0x4927, 0x5fed, 0x5ffd, 0x7b6f, 0x7be4, 0x7b7b, 0x6bad,
+      0x79cf, 0x7492, 0x5b6f, 0x5b6a, 0x5b7d, 0x5aad, 0x5a92, 0x72a7, 0x7b6f,
+      0x2492, 0x73e7, 0x73cf, 0x5bc9, 0x79cf, 0x79ef, 0x7249, 0x7bef, 0x7bcf};
+  float x = -(int(strlen(str)) * 4 - 2) * unit / 2;
+  for (; *str; str++, x += 4 * unit) {
+    auto p = strchr(alphabet, *str);
+    if (!p)
+      continue;
+    for (int k = 0; k < 15; k++)
+      if (glyph[p - alphabet] & (1 << (14 - k)))
+        box({x + k % 3 * unit, y + (2 - k / 3) * unit, z},
+            {unit * .94, unit * .94, .014}, c);
+  }
+}
+
 int wave = 1, left = 5, hp = 6, kills = 0;
 float spawn = 1, cool[2], clockGame;
 bool started = false;
@@ -77,7 +110,7 @@ aaudio_data_callback_result_t audio(AAudioStream *, void *, void *data,
   return AAUDIO_CALLBACK_RESULT_CONTINUE;
 }
 #endif
-V head(Mob m) { return m.p + V(0, 1.62f + .04f * sin(m.phase), 0); }
+V head(Mob m) { return m.p + V(0, 1.49f + .04f * sin(m.phase), .31); }
 void fire(M hand, int h) {
   sound = h + 1;
   cool[h] = h ? .21 : .83;
@@ -99,20 +132,28 @@ void fire(M hand, int h) {
             part = id;
           }
         };
-        test(head(m), .205, 0);
+        test(head(m), .36, 0);
         test(m.p + V(0, 1.14, 0), .35, 1);
         test(m.p + V(0, .68, 0), .27, 1);
         for (int a : {-1, 1})
           if (m.arms & (a + 2 == 1 ? 1 : 2))
-            test(m.p + V(.425 * a, 1.18, .16), .175, a < 0 ? 2 : 3);
+            test(m.p + V(.43 * a, .95, .12), .203, a < 0 ? 2 : 3);
       }
     if (hit) {
+      hit->hurt = .11;
       hit->hp -= part ? 1 : 5;
       if (part >= 2)
         hit->arms &= ~(1 << (part - 2));
       burst(o + d * best, part >= 2 ? 32 : 17);
       if (hit->hp <= 0) {
         kills++;
+        if (part == 0 && ++streak == 4) {
+          hp = min(6, hp + 1);
+          streak = 0;
+          repair = 1;
+        }
+        if (part)
+          streak = 0;
         burst(head(*hit), 50);
         burst(hit->p + V(0, 1, 0), 64);
       }
@@ -123,6 +164,25 @@ void world(float dt) {
   clockGame += dt;
   boxes.clear();
   crates.clear();
+  actors.clear();
+  repair -= dt;
+  for (int a : {-1, 1}) {
+    for (int i = 0; i < 12; i++) {
+      float z = -2 - i;
+      box({a * 2.7, .009, z}, {.06, .01, .8}, i % 3 ? steel : gold);
+      box({a * 7.7, 4.24, z}, {.9, .12, .42}, black,
+          T({a * 7.7, 4.24, z}) * rotate(M(1), a * .78f, V(0, 0, 1)) *
+              T({-a * 7.7, -4.24, -z}));
+    }
+  }
+  for (int i = 0; i < 3; i++) {
+    float x = (i - 1) * 5;
+    box({x, 1.85, -14.42}, {4.25, 3.7, .15}, black);
+    for (int a : {-1, 1})
+      box({x + a * 2, 1.8, -14.3}, {.078, 3.6, .15}, red * 1.6f);
+    box({x, 3.65, -14.3}, {4.1, .078, .15}, red * 1.6f);
+  }
+
   box({0, -.12, -6}, {22, .23, 22}, black);
   for (int i = -5; i <= 5; i++) {
     box({2 * i, 0, -6}, {.018, .006, 21}, steel);
@@ -154,54 +214,64 @@ void world(float dt) {
     box({(i - (wave - 1) * .5) * .14, .6, -2}, {.1, .04, .05}, gold);
   if (!started || hp <= 0 || wave > 5) {
     V c = hp <= 0 ? red : mint;
+    box({0, 1.85, -4.09}, {4.2, 1.28, .08}, black);
+    sign(!started ? "MARROW" : hp <= 0 ? "OVERRUN" : "CLEARED", 2.05, .112, c);
+    sign(!started ? "TRIGGER TO START" : "TRIGGER TO RETRY", 1.48, .045, ivory);
     for (int a : {-1, 1})
-      box({0, 1.65, -4}, {.1, .91, .08}, c,
-          T({0, 1.65, -4}) * rotate(M(1), a * .785f, V(0, 0, 1)) *
-              T({0, -1.65, 4}));
+      actors.push_back({a < 0 ? 3 : 4, scale(T({a * 2.8, 0, -4.8}), V(.94)),
+                        V(1), clockGame * .33f, 3});
     for (int i = 0; i < kills; i++)
       box({(i % 10 - 4.5) * .12, 1 - (i / 10) * .11, -4}, {.085, .06, .08},
           gold);
     return;
   }
+  char hud[32];
+  snprintf(hud, sizeof hud, "WAVE %d   KILLS %02d", wave, kills);
+  sign(hud, 3.35, .052, mint, -6);
+  if (repair > 0)
+    sign("REPAIR", 1.03, .024, mint, -2);
+  for (int k = 0; k < 4; k++)
+    box({(k - 1.5) * .11, .52, -2}, {.084, .028, .04},
+        k < streak ? red : steel);
   spawn -= dt;
   if (left && spawn <= 0) {
-    mobs.push_back({{(rnd() - .5) * 12, 0, -13}, 3, 3, rnd() * 6});
+    int kind = wave >= 3 && left % 4 == 1   ? 2
+               : wave >= 2 && left % 3 == 0 ? 1
+                                            : 0;
+    mobs.push_back({{(int(rand() % 3) - 1) * 5, 0, -13},
+                    kind == 2   ? 5
+                    : kind == 1 ? 2
+                                : 3,
+                    3,
+                    rnd() * 6,
+                    kind});
     left--;
     spawn = 2.2 - wave * .22;
   }
   for (auto &m : mobs) {
     if (m.hp <= 0)
       continue;
-    m.phase += dt * (5 + wave);
-    m.p += normalize(-m.p) * dt * (.77f + .16f * wave);
+    float speed = (m.kind == 1   ? 1.52f
+                   : m.kind == 2 ? .78f
+                                 : 1.f) *
+                  (m.arms ? 1.f : .55f);
+    m.phase += dt * (5 + wave) * speed;
+    m.hurt -= dt;
+    m.p += normalize(-m.p) * dt * speed * (.77f + .16f * wave);
     if (length(m.p) < 2.35) {
       hp--;
+      streak = 0;
       m.hp = 0;
       burst(m.p + V(0, 1, 0), 18);
       continue;
     }
-    V p = m.p, b = head(m), skin(.54, .24, .24);
-    box(p + V(0, 1.13, 0), {.57, .64, .34}, red * .52f);
-    box(b, {.34, .35, .32}, skin);
-    box(b + V(0, -.12, .15), {.27, .13, .09}, black);
-    for (int a : {-1, 1}) {
-      box(b + V(.092 * a, .035, .17), {.084, .045, .034}, gold);
-      box(b + V(.125 * a, .21, 0), {.064, .19, .09}, ivory);
-      for (int j = 0; j < 4; j++)
-        box(p + V(.14 * a, 1.36 - j * .085, .18), {.215, .041, .067}, ivory);
-      for (int j = 0; j < 3; j++)
-        box(b + V(.037 * a * (j + 1), -.09, .21), {.021, .067, .027}, ivory);
-      if (m.arms & (a < 0 ? 1 : 2)) {
-        box(p + V(a * .414, 1.25, .04), {.21, .39, .27}, skin);
-        box(p + V(a * .414, 1.14, .32), {.16, .19, .48}, red);
-        for (int i = -1; i <= 1; i++)
-          box(p + V(a * .414 + .056 * i, 1.14, .62), {.03, .04, .17}, ivory);
-      } else
-        box(p + V(a * .3, 1.28, 0), {.07, .2, .17}, red);
-      float z = .19 * a * sin(m.phase);
-      box(p + V(.16 * a, .49, z * .5), {.21, .69, .24}, skin);
-      box(p + V(.16 * a, .13, z), {.22, .25, .35}, black);
-    }
+    M mat = T(m.p) * rotate(M(1), atan2f(-m.p.x, -m.p.z), V(0, 1, 0));
+    V tint = m.kind == 1   ? V(.75, 1, 1.3)
+             : m.kind == 2 ? V(1.3, .87, .7)
+                           : V(1);
+    actors.push_back({2 + m.kind, scale(mat, V(.88)),
+                      m.hurt > 0 ? V(1.8, .35, .3) : tint, m.phase / 6.283185f,
+                      m.arms});
   }
   for (auto &b : bits) {
     b.v.y -= dt * 9;
@@ -225,26 +295,25 @@ void world(float dt) {
 void gun(M m, int h) {
   float kick = max(0.f, cool[h] - (h ? .11f : .73f));
   m = m * T({0, 0, kick * .65});
-  float l = h ? .26 : .48;
-  box({0, -.055, 0}, {.059, .158, .084}, black, m);
-  box({0, 0, -l * .38}, {.083, .095, l}, steel, m);
-  box({0, .048, -l * .38}, {.065, .024, l}, black, m);
-  for (int a : {-1, 1}) {
-    box({a * .043, .012, -.066}, {.009, .029, .127}, h ? mint : gold, m);
-    if (!h)
-      box({a * .029, 0, -.37}, {.052, .06, .31}, black, m);
-    for (int i = 0; i < 5; i++)
-      box({a * .044, -.018, -.015 - i * .023}, {.012, .013, .012}, black, m);
-  }
-  box({0, .069, -l * .8}, {.012, .022, .013}, gold, m);
-  box({0, 0, -2.5}, {.002, .002, 3.8}, h ? mint : gold, m);
+  actors.push_back(
+      {h, scale(m * T({0, h ? 0 : -.026, h ? -.066 : -.30}), V(h ? .66 : .63)),
+       V(1), 0, 3});
+  box({0, 0, -3.5}, {.002, .002, 5.6}, h ? mint : gold, m);
   if (!h && kick > .065)
-    box({0, 0, -l - .08}, {.085, .085, .19}, gold, m);
+    box({0, 0, -.7}, {.07, .07, .17}, gold, m);
 }
 #ifndef SIM
 V crate[] = {
 #include "crate.h"
 };
+extern "C" const unsigned char models[];
+asm(".pushsection .rodata\n.balign 4\n.global models\n.hidden "
+    "models\nmodels:\n.incbin \"/tmp/models.bin\"\n.popsection");
+struct Mesh {
+  unsigned verts, indices, frames;
+  size_t index, pos;
+} mesh[5];
+GLuint geometry;
 GLuint prog, vbo, inst, fb;
 void graphics() {
   prog = glCreateProgram();
@@ -258,17 +327,41 @@ void graphics() {
 layout(location=0) in vec3 p;
 layout(location=1) in mat4 model;
 layout(location=5) in vec3 color;
+layout(location=6) in vec4 palette;
+layout(location=7) in vec3 nextPos;
+uniform vec3 anim;
 uniform mat4 vp;
 out vec3 c,w;
-void main(){c=color;w=(model*vec4(p,1.)).xyz;gl_Position=vp*vec4(w,1.);}
+void main(){c=color;vec3 pos=p;
+ if(anim.x>0.){
+ int limb=int(palette.a+.5);
+ pos=mix(p,nextPos,anim.y)/5000.;
+ if((limb & int(anim.z))!=limb)pos=vec3(0.);
+ c*=palette.rgb/255.;
+ }
+ w=(model*vec4(pos,1.)).xyz;gl_Position=vp*vec4(w,1.);}
 )");
   shader(GL_FRAGMENT_SHADER, R"(#version 300 es
 precision highp float;
-in vec3 c,w;out vec4 frag;
+in vec3 c,w;out vec4 frag;uniform vec2 centers[12];uniform int count;
 void main(){
 vec3 n=normalize(cross(dFdx(w),dFdy(w)));
-float f=.54+.42*max(0.,dot(n,normalize(vec3(.4,.9,.6))));
+float f=.47+.48*max(0.,dot(n,normalize(vec3(.4,.9,.6))));
 vec3 lit=c*f+max(c-vec3(.8),vec3(0.))*1.6;
+if(w.y<.002 && n.y>.8){
+ float aisle=abs(abs(w.x)-2.7);
+ lit+=vec3(.11,.047,.012)*exp(-aisle*3.);
+ lit+=vec3(.04,.085,.12)*(.6+.4*cos(2.094*w.z));
+ float shade=1.;
+ for(int i=0;i<count;i++){
+ vec2 d=(w.xz-centers[i])*vec2(1.2,1.8);
+ shade=min(shade,smoothstep(.04,1.,dot(d,d)));
+ }
+ lit*=.23+.77*shade;
+}
+lit+=vec3(.32,.058,.018)*pow(max(0.,dot(n,normalize(vec3(-.6,.25,-.6)))),2.);
+lit+=vec3(.018,.11,.16)*max(0.,n.x);
+lit+=vec3(.13,.027,.014)*smoothstep(10.,14.,-w.z);
 frag=vec4(mix(lit,vec3(.058,.096,.14),smoothstep(3.,21.,length(w))*.78),1.);
 })");
   glLinkProgram(prog);
@@ -301,6 +394,16 @@ frag=vec4(mix(lit,vec3(.058,.096,.14),smoothstep(3.,21.,length(w))*.78),1.);
                           (void *)(uintptr_t)((i - 1) * 16));
   }
   glEnable(GL_DEPTH_TEST);
+  size_t offset = 0;
+  for (auto &m : mesh) {
+    memcpy(&m.verts, models + offset, 12);
+    m.index = offset + 12;
+    m.pos = m.index + 2 * m.indices;
+    offset = m.pos + m.frames * m.verts * 10;
+  }
+  glGenBuffers(1, &geometry);
+  glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, geometry);
+  glBufferData(GL_ELEMENT_ARRAY_BUFFER, offset, models, GL_STATIC_DRAW);
 }
 void draw(XrView view) {
   auto f = view.fov;
@@ -311,11 +414,47 @@ void draw(XrView view) {
   glUniformMatrix4fv(glGetUniformLocation(prog, "vp"), 1, 0, &vp[0][0]);
   glClearColor(.04, .06, .09, 1);
   glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+  vec2 centers[12];
+  int count = 0;
+  for (auto &actor : actors)
+    if (actor.id >= 2 && count < 12)
+      centers[count++] = {actor.model[3].x, actor.model[3].z};
+  glUniform1i(glGetUniformLocation(prog, "count"), count);
+  if (count)
+    glUniform2fv(glGetUniformLocation(prog, "centers[0]"), count,
+                 &centers[0].x);
+  GLint loc = glGetUniformLocation(prog, "anim");
+  glUniform3f(loc, 0, 0, 0);
+  glBindBuffer(GL_ARRAY_BUFFER, vbo);
+  glVertexAttribPointer(0, 3, GL_FLOAT, 0, 12, 0);
+  glDisableVertexAttribArray(6);
+  glDisableVertexAttribArray(7);
+  glBindBuffer(GL_ARRAY_BUFFER, inst);
   for (auto v : {&boxes, &crates}) {
     glBufferData(GL_ARRAY_BUFFER, v->size() * sizeof(Instance), v->data(),
                  GL_STREAM_DRAW);
     glDrawArraysInstanced(GL_TRIANGLES, v == &boxes ? 0 : 36,
                           v == &boxes ? 36 : sizeof(crate) / 12, v->size());
+  }
+  glEnableVertexAttribArray(6);
+  glEnableVertexAttribArray(7);
+  for (auto &a : actors) {
+    auto &m = mesh[a.id];
+    float t = fract(a.cycle) * m.frames;
+    unsigned f = unsigned(t) % m.frames;
+    size_t off = m.pos + 10 * m.verts * f;
+    glBindBuffer(GL_ARRAY_BUFFER, geometry);
+    glVertexAttribPointer(0, 3, GL_SHORT, 0, 10, (void *)off);
+    glVertexAttribPointer(6, 4, GL_UNSIGNED_BYTE, 0, 10, (void *)(off + 6));
+    glVertexAttribPointer(
+        7, 3, GL_SHORT, 0, 10,
+        (void *)(m.pos + 10 * m.verts * ((f + 1) % m.frames)));
+    glUniform3f(loc, 1, fract(t), a.arms);
+    Instance data{a.model, a.tint};
+    glBindBuffer(GL_ARRAY_BUFFER, inst);
+    glBufferData(GL_ARRAY_BUFFER, sizeof data, &data, GL_STREAM_DRAW);
+    glDrawElementsInstanced(GL_TRIANGLES, m.indices, GL_UNSIGNED_SHORT,
+                            (void *)m.index, 1);
   }
 }
 #define CHECK(x)                                                               \
@@ -392,7 +531,7 @@ void android_main(android_app *app) {
     return p;
   };
   XrPath side[] = {path("/user/hand/left"), path("/user/hand/right")};
-  XrAction aim, trigger;
+  XrAction aim, trigger, rumble;
   XrActionCreateInfo action{XR_TYPE_ACTION_CREATE_INFO,
                             nullptr,
                             "aim",
@@ -405,14 +544,20 @@ void android_main(android_app *app) {
   strcpy(action.actionName, "shoot");
   strcpy(action.localizedActionName, "Shoot");
   CHECK(xrCreateAction(set, &action, &trigger));
+  action.actionType = XR_ACTION_TYPE_VIBRATION_OUTPUT;
+  strcpy(action.actionName, "rumble");
+  strcpy(action.localizedActionName, "Rumble");
+  CHECK(xrCreateAction(set, &action, &rumble));
   XrActionSuggestedBinding keys[] = {
+      {rumble, path("/user/hand/left/output/haptic")},
+      {rumble, path("/user/hand/right/output/haptic")},
       {aim, path("/user/hand/left/input/aim/pose")},
       {aim, path("/user/hand/right/input/aim/pose")},
       {trigger, path("/user/hand/left/input/trigger/value")},
       {trigger, path("/user/hand/right/input/trigger/value")}};
   XrInteractionProfileSuggestedBinding profile{
       XR_TYPE_INTERACTION_PROFILE_SUGGESTED_BINDING, nullptr,
-      path("/interaction_profiles/oculus/touch_controller"), 4, keys};
+      path("/interaction_profiles/oculus/touch_controller"), 6, keys};
   CHECK(xrSuggestInteractionProfileBindings(xr, &profile));
   XrSessionActionSetsAttachInfo attach{XR_TYPE_SESSION_ACTION_SETS_ATTACH_INFO,
                                        nullptr, 1, &set};
@@ -536,12 +681,22 @@ void android_main(android_app *app) {
               left = 5;
               hp = 6;
               kills = 0;
+              streak = 0;
+              repair = 0;
               spawn = .6;
               mobs.clear();
               bits.clear();
             }
-          } else if (cool[i] <= 0)
+          } else if (cool[i] <= 0) {
             fire(hand, i);
+            XrHapticActionInfo ha{XR_TYPE_HAPTIC_ACTION_INFO, nullptr, rumble,
+                                  side[i]};
+            XrHapticVibration pulse{XR_TYPE_HAPTIC_VIBRATION, nullptr,
+                                    i ? 32000000 : 82000000,
+                                    XR_FREQUENCY_UNSPECIFIED, i ? .28f : .62f};
+            xrApplyHapticFeedback(session, &ha,
+                                  (const XrHapticBaseHeader *)&pulse);
+          }
         }
         gun(hand, i);
       }
@@ -585,7 +740,7 @@ int main() {
   world(.01);
   assert(mobs.empty());
   mobs.push_back({{0, 0, -6}, 3, 3, 0});
-  fire(T({.425, 1.18, 0}), 1);
+  fire(T({.425, .95, 0}), 1);
   assert(mobs[0].arms == 1);
   fire(T({0, 1.14, 0}), 0);
   assert(kills == 2);
